@@ -6,9 +6,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CallMade
-import androidx.compose.material.icons.filled.CallMissed
-import androidx.compose.material.icons.filled.CallReceived
+import androidx.compose.material.icons.automirrored.filled.CallMade
+import androidx.compose.material.icons.automirrored.filled.CallMissed
+import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,9 +64,9 @@ private fun RecentRow(entry: CallLogEntity, onCall: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val missed = entry.direction == CallDirection.MISSED
     val icon = when (entry.direction) {
-        CallDirection.INCOMING -> Icons.Filled.CallReceived
-        CallDirection.OUTGOING -> Icons.Filled.CallMade
-        CallDirection.MISSED -> Icons.Filled.CallMissed
+        CallDirection.INCOMING -> Icons.AutoMirrored.Filled.CallReceived
+        CallDirection.OUTGOING -> Icons.AutoMirrored.Filled.CallMade
+        CallDirection.MISSED -> Icons.AutoMirrored.Filled.CallMissed
     }
     val title = entry.displayName ?: entry.number
 

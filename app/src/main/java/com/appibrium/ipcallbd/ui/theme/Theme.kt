@@ -11,8 +11,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-enum class ThemeMode { SYSTEM, DARK, LIGHT }
-
 private val darkScheme = darkColorScheme(
     primary = Brand.Orange,
     onPrimary = Brand.OrangeInk,

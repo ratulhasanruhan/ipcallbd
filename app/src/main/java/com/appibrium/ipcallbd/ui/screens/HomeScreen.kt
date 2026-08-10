@@ -56,6 +56,7 @@ fun HomeScreen(vm: MainViewModel) {
                 Tab.RECENTS -> RecentsTab(vm)
                 Tab.CONTACTS -> ContactsTab(vm)
             }
+            RuntimePermissionGate()
             BatteryOptimizationGate()
         }
     }

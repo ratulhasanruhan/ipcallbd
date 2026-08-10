@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.telecom.Connection
+import android.telecom.DisconnectCause
 import android.telecom.TelecomManager
 import com.appibrium.ipcallbd.call.IncomingCallActivity
 
@@ -22,6 +23,8 @@ object TelecomBridge {
 
     fun attach(c: Connection) { connection = c }
 
+    fun detach(c: Connection) { if (connection === c) connection = null }
+
     fun reportIncomingCall(context: Context, number: String, name: String?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val telecom = context.getSystemService(TelecomManager::class.java)
@@ -36,17 +39,36 @@ object TelecomBridge {
         }
     }
 
-    fun reportOutgoingCall(context: Context, number: String) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val telecom = context.getSystemService(TelecomManager::class.java)
+    /**
+     * Places an outgoing call through Telecom so the system owns audio focus and
+     * renders it as a real call. The INVITE itself is sent from
+     * [IpCallConnectionService.onCreateOutgoingConnection], once the system has
+     * accepted the connection.
+     *
+     * Returns false when Telecom refused (or is unavailable pre-API 26); the
+     * caller must then dial through SipEngine directly.
+     */
+    fun placeOutgoingCall(context: Context, number: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val telecom = context.getSystemService(TelecomManager::class.java) ?: return false
         val extras = Bundle().apply {
             putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, PhoneAccountRegistrar.handle(context))
         }
-        runCatching { telecom?.placeCall(Uri.fromParts("sip", number, null), extras) }
+        return runCatching { telecom.placeCall(Uri.fromParts("sip", number, null), extras) }.isSuccess
+    }
+
+    /** The SIP dialogue is up — promote the system connection out of dialing/ringing. */
+    fun reportCallActive() {
+        connection?.setActive()
     }
 
     fun reportCallEnded() {
-        connection?.destroy()
+        // Telecom logs a warning and leaks the call in the UI if a connection is
+        // destroyed without a disconnect cause first.
+        connection?.apply {
+            setDisconnected(DisconnectCause(DisconnectCause.REMOTE))
+            destroy()
+        }
         connection = null
     }
 

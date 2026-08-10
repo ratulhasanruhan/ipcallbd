@@ -22,21 +22,31 @@ class IpCallConnection : Connection() {
         connectionCapabilities = CAPABILITY_HOLD or CAPABILITY_SUPPORT_HOLD or CAPABILITY_MUTE
     }
 
+    // Answer/reject/hangup only drive the SIP side. The connection is promoted to
+    // active by TelecomBridge.reportCallActive and torn down by
+    // TelecomBridge.reportCallEnded, both fired from SipEngine's call callbacks —
+    // so the system state always follows the real SIP dialogue rather than
+    // optimistically assuming the request succeeded.
+
     override fun onAnswer() {
         engine.answer()
-        setActive()
     }
 
     override fun onReject() {
         engine.decline()
-        setDisconnected(DisconnectCause(DisconnectCause.REJECTED))
-        destroy()
+        finish(DisconnectCause.REJECTED)
     }
 
     override fun onDisconnect() {
         engine.hangup()
-        setDisconnected(DisconnectCause(DisconnectCause.LOCAL))
+        finish(DisconnectCause.LOCAL)
+    }
+
+    /** Tears the connection down and drops the bridge's reference to it. */
+    private fun finish(cause: Int) {
+        setDisconnected(DisconnectCause(cause))
         destroy()
+        TelecomBridge.detach(this)
     }
 
     override fun onHold() {
@@ -53,6 +63,10 @@ class IpCallConnection : Connection() {
         engine.sendDtmf(c)
     }
 
+    // Deprecated in API 34 in favour of onCallEndpointChanged, which does not exist
+    // on the API 26 floor this app supports. Keep it until minSdk allows the switch.
+    @Deprecated("Superseded by onCallEndpointChanged on API 34+")
+    @Suppress("DEPRECATION")
     override fun onCallAudioStateChanged(state: CallAudioState) {
         engine.setSpeaker(state.route == CallAudioState.ROUTE_SPEAKER)
     }

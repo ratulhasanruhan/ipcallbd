@@ -51,7 +51,11 @@ class SipEngine(
 
     /** Set by SipService so the telecom layer can be told about new calls. */
     var onIncomingCall: ((remoteNumber: String, remoteName: String?) -> Unit)? = null
+    var onCallConnected: (() -> Unit)? = null
     var onCallEnded: (() -> Unit)? = null
+
+    /** StreamsRunning repeats on every renegotiation; only the first one is a "connected" edge. */
+    private var reportedConnected = false
 
     private val listener = object : CoreListenerStub() {
         override fun onAccountRegistrationStateChanged(
@@ -84,9 +88,15 @@ class SipEngine(
                 Call.State.Connected, Call.State.StreamsRunning -> {
                     if (callStartedAt == 0L) callStartedAt = System.currentTimeMillis()
                     publish(call, CallState.CONNECTED)
+                    if (!reportedConnected) {
+                        reportedConnected = true
+                        onCallConnected?.invoke()
+                    }
                 }
                 Call.State.Paused, Call.State.PausedByRemote -> publish(call, CallState.HELD)
-                Call.State.End, Call.State.Released, Call.State.Error -> {
+                // End/Error are followed by Released for the same call — only the
+                // terminal Released is handled, otherwise every call is logged twice.
+                Call.State.Released -> {
                     val connected = call.duration > 0
                     val direction = when {
                         incoming && !connected -> CallDirection.MISSED
@@ -96,6 +106,7 @@ class SipEngine(
                     val started = if (callStartedAt == 0L) System.currentTimeMillis() else callStartedAt
                     scope.launch { history.record(number, name, direction, started, call.duration) }
                     callStartedAt = 0L
+                    reportedConnected = false
                     currentCall = null
                     _activeCall.value = null
                     onCallEnded?.invoke()
@@ -107,12 +118,13 @@ class SipEngine(
 
     fun start() {
         if (core != null) return
+        @Suppress("DEPRECATION") // Replacement (Factory.loggingService) is 5.4+.
         Factory.instance().setDebugMode(false, "IPCALLBD")
         val created = Factory.instance().createCore(null, null, context)
         created.addListener(listener)
         created.isPushNotificationEnabled = true
         created.isKeepAliveEnabled = true
-        created.mediaEncryption = MediaEncryption.SRtp
+        created.mediaEncryption = MediaEncryption.SRTP
         created.isMediaEncryptionMandatory = false
         created.isEchoCancellationEnabled = true
         created.isAdaptiveRateControlEnabled = true
@@ -145,7 +157,11 @@ class SipEngine(
         )
         if (account.transport != SipTransport.WSS) {
             proxy?.port = account.port
-            proxy?.transport = TransportType.Udp
+            proxy?.transport = when (account.transport) {
+                SipTransport.TCP -> TransportType.Tcp
+                SipTransport.TLS -> TransportType.Tls
+                else -> TransportType.Udp
+            }
         }
         params.serverAddress = proxy
         params.isRegisterEnabled = true
@@ -169,7 +185,7 @@ class SipEngine(
         val domain = core.defaultAccount?.params?.identityAddress?.domain ?: return
         val address = Factory.instance().createAddress("sip:" + number + "@" + domain) ?: return
         val params = core.createCallParams(null) ?: return
-        params.mediaEncryption = MediaEncryption.SRtp
+        params.mediaEncryption = MediaEncryption.SRTP
         core.inviteAddressWithParams(address, params)
     }
 
@@ -221,7 +237,7 @@ class SipEngine(
             muted = core?.isMicEnabled == false,
             speakerOn = core?.outputAudioDevice?.type == AudioDevice.Type.Speaker,
             onHold = state == CallState.HELD,
-            encrypted = call.currentParams?.mediaEncryption == MediaEncryption.SRtp,
+            encrypted = call.currentParams?.mediaEncryption == MediaEncryption.SRTP,
         )
     }
 }

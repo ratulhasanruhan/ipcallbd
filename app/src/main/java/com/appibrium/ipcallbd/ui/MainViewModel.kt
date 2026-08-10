@@ -11,6 +11,7 @@ import com.appibrium.ipcallbd.core.SipAccount
 import com.appibrium.ipcallbd.core.SipTransport
 import com.appibrium.ipcallbd.data.AppContainer
 import com.appibrium.ipcallbd.data.db.CallLogEntity
+import com.appibrium.ipcallbd.telecom.TelecomBridge
 import com.appibrium.ipcallbd.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,7 +79,20 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { _contacts.value = container.contacts.load() }
     }
 
-    fun call(number: String) = container.sip.call(number)
+    /**
+     * Outgoing calls go through Telecom first so the system owns audio focus and
+     * shows a real call; the INVITE is sent from IpCallConnectionService. Only if
+     * Telecom refuses (API 24/25, or the phone account is disabled) do we dial the
+     * SIP stack directly.
+     */
+    fun call(number: String) {
+        val target = number.trim()
+        if (target.isEmpty()) return
+        if (!TelecomBridge.placeOutgoingCall(container.appContext, target)) {
+            container.sip.call(target)
+        }
+    }
+
     fun answer() = container.sip.answer()
     fun decline() = container.sip.decline()
     fun hangup() = container.sip.hangup()

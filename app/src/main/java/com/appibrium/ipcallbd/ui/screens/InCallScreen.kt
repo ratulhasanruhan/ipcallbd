@@ -13,7 +13,7 @@ import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -75,7 +75,7 @@ fun InCallScreen(vm: MainViewModel, call: ActiveCall) {
             val controls = listOf(
                 Triple(if (call.muted) Icons.Filled.MicOff else Icons.Filled.Mic, "Mute", call.muted),
                 Triple(Icons.Filled.Dialpad, "Keypad", false),
-                Triple(Icons.Filled.VolumeUp, "Speaker", call.speakerOn),
+                Triple(Icons.AutoMirrored.Filled.VolumeUp, "Speaker", call.speakerOn),
                 Triple(Icons.Filled.PersonAdd, "Add call", false),
                 Triple(if (call.onHold) Icons.Filled.PlayArrow else Icons.Filled.Pause, "Hold", call.onHold),
                 Triple(Icons.Filled.Bluetooth, "Audio", false),

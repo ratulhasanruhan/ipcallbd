@@ -53,7 +53,11 @@ Screen map — design file to code:
 ## Device-level integration
 
 - **Self-managed ConnectionService** (`telecom/`) — the system owns audio focus and Bluetooth routing, and renders the call on the lock screen. Registered at app start via `PhoneAccountRegistrar`.
-- **Foreground service** (`sip/SipService`) with `phoneCall|microphone` types keeps the registration alive; `START_STICKY` + `BootReceiver` restore it after reboot.
+
+  Both directions go through Telecom. Inbound: `SipEngine` → `TelecomBridge.reportIncomingCall` → `addNewIncomingCall`. Outbound: `MainViewModel.call` → `TelecomBridge.placeOutgoingCall` → `TelecomManager.placeCall`, and the INVITE is only sent from `onCreateOutgoingConnection`, once the system has accepted the connection. The connection is promoted to active and torn down by `SipEngine`'s `onCallConnected` / `onCallEnded` callbacks, so system state always follows the real SIP dialogue.
+
+  Because `placeCall` uses our own self-managed `PhoneAccountHandle`, `MANAGE_OWN_CALLS` is the only Telecom permission needed — the app deliberately does not declare `CALL_PHONE` or `READ_PHONE_STATE`.
+- **Foreground service** (`sip/SipService`) keeps the registration alive; `START_STICKY` + `BootReceiver` restore it after reboot. It enters the foreground as `phoneCall` only, and adds `microphone` just for the duration of a call: `microphone` is a while-in-use type that API 30+ refuses to grant to a background start, which is exactly what `BOOT_COMPLETED` and an FCM wake are.
 - **Battery exemption** — required on most OEM builds (Xiaomi, Oppo, Vivo, Samsung) or Doze kills the registration refresh. Some OEMs additionally need a manual "Autostart" toggle; consider adding a vendor-specific hint screen.
 - **FCM wake** — `push/IpCallFirebaseService` handles a data-only high-priority push. Add `app/google-services.json` and enable the `google-services` plugin in `app/build.gradle.kts`, then agree the payload contract with the PBX team.
 
@@ -64,9 +68,15 @@ Screen map — design file to code:
 3. Add the CDR API client once the PortaSwitch docs land (a `data/remote/` package).
 4. Add call-quality telemetry (MOS, jitter) from `Call.audioStats`.
 5. Test on an OEM device with aggressive battery management, screen off, over mobile data.
+6. Split the APK by ABI. liblinphone ships native libraries for every ABI, which is most of the
+   152 MB debug APK; an `abi` split or a bundle cuts what QA and the store actually download.
 
 ## Known gaps
 
+- **WSS is modelled but not wired.** `SipAccount.transport` and the login screen both offer it, and `SipEngine.register` builds a `wss://` server address, but the liblinphone `Core` still has no ws transport enabled — a WSS login will not register. UDP/TCP/TLS map correctly.
 - No push token registration to the PBX gateway yet (TODO in `IpCallFirebaseService`).
 - Multi-account (UDP + WSS simultaneously) is modelled but the UI exposes one account.
+- SIP credentials sit in plain DataStore — see "Before release".
+- No settings screen, so `MainViewModel.logout()` and `themeMode` have no UI; the theme follows the system and is not persisted.
+- No tests.
 - No video; `PhoneAccount` is audio-only by design.

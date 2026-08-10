@@ -8,6 +8,7 @@ import android.telecom.ConnectionService
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import androidx.annotation.RequiresApi
+import com.appibrium.ipcallbd.IpCallApp
 
 @RequiresApi(Build.VERSION_CODES.O)
 class IpCallConnectionService : ConnectionService() {
@@ -28,8 +29,14 @@ class IpCallConnectionService : ConnectionService() {
         return IpCallConnection().apply {
             setAddress(Uri.fromParts("sip", number, null), TelecomManager.PRESENTATION_ALLOWED)
             setCallerDisplayName(name ?: number, TelecomManager.PRESENTATION_ALLOWED)
-            if (incoming) setRinging() else setDialing()
             TelecomBridge.attach(this)
+            if (incoming) {
+                setRinging()
+            } else {
+                setDialing()
+                // The system has accepted the call; now send the INVITE.
+                IpCallApp.instance.container.sip.call(number)
+            }
         }
     }
 

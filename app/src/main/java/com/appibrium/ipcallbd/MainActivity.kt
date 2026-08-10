@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -23,11 +24,18 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             PhoneAccountRegistrar.register(this)
         }
-        SipService.start(this)
 
         setContent {
             val vm: MainViewModel = viewModel(factory = MainViewModel.Factory)
             val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+            val loggedIn by vm.isLoggedIn.collectAsStateWithLifecycle()
+
+            // The registration service holds an ongoing notification, so it only
+            // starts once there is an account for it to register.
+            LaunchedEffect(loggedIn) {
+                if (loggedIn) SipService.start(this@MainActivity)
+            }
+
             IpCallTheme(mode = themeMode) {
                 AppNavHost(vm)
             }

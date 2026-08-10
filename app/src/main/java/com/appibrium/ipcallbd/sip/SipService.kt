@@ -4,8 +4,11 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.appibrium.ipcallbd.IpCallApp
@@ -28,14 +31,29 @@ class SipService : LifecycleService() {
     private val engine by lazy { (application as IpCallApp).container.sip }
     private val accounts by lazy { (application as IpCallApp).container.accounts }
 
+    /** Last registration state, so re-entering the foreground keeps the right text. */
+    private var lastState = RegistrationState.PROGRESS
+
     override fun onCreate() {
         super.onCreate()
-        startForeground(NOTIF_ID, buildNotification(RegistrationState.PROGRESS))
+        if (!goForeground(inCall = false)) {
+            // API 31+ can refuse a background foreground-service start. Bail out
+            // rather than let the system kill us with a crash.
+            stopSelf()
+            return
+        }
 
         engine.onIncomingCall = { number, name ->
             TelecomBridge.reportIncomingCall(this, number, name)
         }
-        engine.onCallEnded = { TelecomBridge.reportCallEnded() }
+        engine.onCallConnected = {
+            goForeground(inCall = true)
+            TelecomBridge.reportCallActive()
+        }
+        engine.onCallEnded = {
+            TelecomBridge.reportCallEnded()
+            goForeground(inCall = false)
+        }
         engine.start()
 
         lifecycleScope.launch {
@@ -43,7 +61,8 @@ class SipService : LifecycleService() {
         }
         lifecycleScope.launch {
             engine.registration.collectLatest { state ->
-                androidx.core.app.NotificationManagerCompat.from(this@SipService)
+                lastState = state
+                NotificationManagerCompat.from(this@SipService)
                     .notify(NOTIF_ID, buildNotification(state))
             }
         }
@@ -66,6 +85,29 @@ class SipService : LifecycleService() {
     override fun onDestroy() {
         engine.stop()
         super.onDestroy()
+    }
+
+    /**
+     * Enters (or re-enters) the foreground with the narrowest service type that
+     * fits the current state.
+     *
+     * The `microphone` type is a while-in-use type: claiming it from the
+     * background — which is exactly what happens on BOOT_COMPLETED and on an FCM
+     * wake — is rejected from API 30 up. While we are only holding a
+     * registration, `phoneCall` alone is both sufficient and always allowed for
+     * an app that holds MANAGE_OWN_CALLS; the mic is only claimed once a call is
+     * actually up.
+     */
+    private fun goForeground(inCall: Boolean): Boolean {
+        val type = when {
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> 0
+            inCall -> ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL or
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            else -> ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+        }
+        return runCatching {
+            ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(lastState), type)
+        }.isSuccess
     }
 
     private fun buildNotification(state: RegistrationState): Notification {

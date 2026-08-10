@@ -9,9 +9,10 @@ import com.appibrium.ipcallbd.sip.SipEngine
 
 /** Manual DI. Swap for Hilt if the team prefers. */
 class AppContainer(context: Context) {
-    private val db = AppDatabase.get(context)
-    val accounts = AccountRepository(context)
+    val appContext: Context = context.applicationContext
+    private val db = AppDatabase.get(appContext)
+    val accounts = AccountRepository(appContext)
     val callHistory = CallHistoryRepository(db.callLogDao())
-    val contacts = ContactsRepository(context)
-    val sip = SipEngine(context, callHistory)
+    val contacts = ContactsRepository(appContext)
+    val sip = SipEngine(appContext, callHistory)
 }

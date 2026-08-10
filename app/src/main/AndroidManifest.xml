@@ -16,9 +16,13 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <!-- Telecom / system call integration -->
+    <!--
+      A self-managed calling app needs MANAGE_OWN_CALLS only: TelecomManager.placeCall
+      with our own PhoneAccountHandle does not require CALL_PHONE, and nothing here
+      reads the cellular phone state. Both were dropped because they are Play-policy
+      sensitive permissions with no caller in this app.
+    -->
     <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
-    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-    <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SHOW_WHEN_LOCKED" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.DISABLE_KEYGUARD" />
