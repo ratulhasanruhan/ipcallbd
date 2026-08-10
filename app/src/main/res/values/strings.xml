@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">IP CALL BD</string>
+    <string name="channel_registration">Registration</string>
+    <string name="channel_calls">Calls</string>
+    <string name="notif_registered">Connected and ready for calls</string>
+    <string name="notif_registering">Connecting…</string>
+    <string name="notif_offline">Offline — tap to reconnect</string>
+</resources>

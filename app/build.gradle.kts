@@ -1,0 +1,86 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    // Enable once google-services.json is added:
+    // alias(libs.plugins.google.services)
+}
+
+// Dev SIP credentials live outside git. Copy local.defaults.properties.example
+// to local.defaults.properties and fill it in.
+val devProps = Properties().apply {
+    val file = rootProject.file("local.defaults.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+fun dev(key: String, fallback: String = "") = (devProps.getProperty(key) ?: fallback)
+
+android {
+    namespace = "com.appibrium.ipcallbd"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.appibrium.ipcallbd"
+        minSdk = 24
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0.0"
+
+        buildConfigField("String", "SIP_DOMAIN", "\"" + dev("sip.domain", "talk.ipcall.bd") + "\"")
+        buildConfigField("String", "SIP_WS_URL", "\"" + dev("sip.wsUrl", "wss://talk.ipcall.bd/ws") + "\"")
+        buildConfigField("int", "SIP_UDP_PORT", dev("sip.udpPort", "5060"))
+        buildConfigField("String", "DEV_USER", "\"" + dev("dev.user") + "\"")
+        buildConfigField("String", "DEV_PASS", "\"" + dev("dev.pass") + "\"")
+        buildConfigField("String", "DEV_TRANSPORT", "\"" + dev("dev.transport", "udp") + "\"")
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        debug { applicationIdSuffix = ".debug" }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures { compose = true; buildConfig = true }
+    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+}
+
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.lifecycle.service)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons)
+    debugImplementation(libs.compose.ui.tooling)
+
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+
+    implementation(libs.datastore.preferences)
+    implementation(libs.coroutines.android)
+    implementation(libs.accompanist.permissions)
+
+    // SIP / media: liblinphone covers UDP, TLS and WSS (WebRTC-compatible) + SRTP
+    implementation(libs.linphone.sdk)
+
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+}

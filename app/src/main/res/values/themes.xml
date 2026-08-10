@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.IpCallBd" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/surface_dark</item>
+    </style>
+    <style name="Theme.IpCallBd.Call" parent="Theme.IpCallBd">
+        <item name="android:windowShowWallpaper">false</item>
+    </style>
+</resources>

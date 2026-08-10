@@ -1,0 +1,9 @@
+# Copy to local.defaults.properties (gitignored) and fill in.
+sip.domain=talk.ipcall.bd
+sip.udpPort=5060
+sip.wsUrl=wss://talk.ipcall.bd/ws
+
+# Dev account used to prefill the login screen in debug builds. Leave blank in CI.
+dev.user=
+dev.pass=
+dev.transport=udp
