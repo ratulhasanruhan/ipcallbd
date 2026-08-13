@@ -116,8 +116,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             } else {
                 container.accounts.clear()
                 SipService.start(container.appContext, SipService.ACTION_LOGOUT)
+                // Prefer whatever the stack said — "Forbidden", or the WSS
+                // capability message — over a guess about what went wrong.
+                val reason = container.sip.registrationError.value
                 _loginState.value = LoginState.Failed(
-                    if (result == null) {
+                    reason ?: if (result == null) {
                         "No answer from ${com.appibrium.ipcallbd.BuildConfig.SIP_DOMAIN}. " +
                             "Check your connection and the transport setting."
                     } else {

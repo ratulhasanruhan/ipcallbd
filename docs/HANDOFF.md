@@ -32,11 +32,14 @@ These were all latent in the initial commit and are worth knowing about before t
 ## Next, in order
 1. `local.defaults.properties` + first run against talk.ipcall.bd on UDP; confirm 200 OK on REGISTER.
 2. Verify inbound INVITE lands with the app backgrounded and the screen off.
-3. WSS transport pass — liblinphone needs the ws transport enabled in the Core config.
+3. WSS needs a different SIP stack. The shipped liblinphone AAR has no WebSocket transport compiled
+   in at all (see README "Known gaps" for the evidence), so this is a dependency decision, not a
+   config change. Until it is made, extension 99991 is unusable and the option is disabled in the UI.
 4. FCM: add google-services.json, enable the plugin, POST the token to the PBX gateway.
 5. CDR API client — the documentation is published in the PBX Portal; pull it and add `data/remote/`.
 6. OEM battery-management pass (Xiaomi/Oppo/Vivo autostart).
-7. Instrumented tests for the call state machine; unit tests for CallLog mapping.
+7. Instrumented tests for the call state machine and the Telecom bridge. JVM unit tests now cover the
+   pure logic only (`SipAccountTest`, `ContactTest`, `DialpadFormatTest`).
 8. Review `SettingsScreen` and the home top app bar against the design file — both are additions
    outside the approved seven screens.
 

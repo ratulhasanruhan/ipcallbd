@@ -49,6 +49,10 @@ class SipEngine(
     private val _activeCall = MutableStateFlow<ActiveCall?>(null)
     val activeCall: StateFlow<ActiveCall?> = _activeCall.asStateFlow()
 
+    /** Why the last registration failed, when the stack gave a reason worth showing. */
+    private val _registrationError = MutableStateFlow<String?>(null)
+    val registrationError: StateFlow<String?> = _registrationError.asStateFlow()
+
     /** Set by SipService so the telecom layer can be told about new calls. */
     var onIncomingCall: ((remoteNumber: String, remoteName: String?) -> Unit)? = null
     var onCallConnected: (() -> Unit)? = null
@@ -61,6 +65,10 @@ class SipEngine(
         override fun onAccountRegistrationStateChanged(
             core: Core, account: Account, state: org.linphone.core.RegistrationState?, message: String
         ) {
+            _registrationError.value = when (state) {
+                org.linphone.core.RegistrationState.Failed -> message.ifBlank { null }
+                else -> null
+            }
             _registration.value = when (state) {
                 org.linphone.core.RegistrationState.Ok -> RegistrationState.OK
                 org.linphone.core.RegistrationState.Progress -> RegistrationState.PROGRESS
@@ -139,6 +147,15 @@ class SipEngine(
     }
 
     fun register(account: SipAccount) {
+        // Fail fast and say why. Letting a WSS account through would sit in
+        // PROGRESS until the sign-in timeout, which reads as a network problem
+        // rather than a missing transport in the SDK build.
+        if (account.transport == SipTransport.WSS && !SipCapabilities.WSS_SUPPORTED) {
+            _registrationError.value = SipCapabilities.WSS_UNSUPPORTED_REASON
+            _registration.value = RegistrationState.FAILED
+            return
+        }
+
         val core = core ?: return
         core.clearAccounts()
         core.clearAllAuthInfo()
@@ -177,6 +194,7 @@ class SipEngine(
     fun unregister() {
         core?.clearAccounts()
         core?.clearAllAuthInfo()
+        _registrationError.value = null
         _registration.value = RegistrationState.CLEARED
     }
 

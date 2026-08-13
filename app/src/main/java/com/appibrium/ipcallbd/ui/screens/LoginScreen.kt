@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appibrium.ipcallbd.core.SipTransport
+import com.appibrium.ipcallbd.sip.SipCapabilities
 import com.appibrium.ipcallbd.ui.LoginState
 import com.appibrium.ipcallbd.ui.MainViewModel
 
@@ -88,13 +89,23 @@ fun LoginScreen(vm: MainViewModel, onSignedIn: () -> Unit) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             val options = listOf(SipTransport.UDP, SipTransport.WSS)
             options.forEachIndexed { index, option ->
+                val supported = option != SipTransport.WSS || SipCapabilities.WSS_SUPPORTED
                 SegmentedButton(
                     selected = transport == option,
                     onClick = { transport = option; vm.dismissLoginError() },
-                    enabled = !submitting,
+                    enabled = !submitting && supported,
                     shape = SegmentedButtonDefaults.itemShape(index, options.size),
                 ) { Text(option.name) }
             }
+        }
+        if (!SipCapabilities.WSS_SUPPORTED) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "WSS needs a SIP stack built with WebSocket support; this build has none.",
+                fontSize = 12.sp,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         if (error != null) {

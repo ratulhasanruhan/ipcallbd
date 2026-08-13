@@ -8,6 +8,7 @@ Package `com.appibrium.ipcallbd`, minSdk 24, targetSdk 34.
 ```bash
 cp local.defaults.properties.example local.defaults.properties   # fill in dev credentials
 ./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest                                 # JVM unit tests
 ```
 
 Open in Android Studio Ladybug or newer. JDK 17.
@@ -79,9 +80,12 @@ the number display above them.
 
 ## Known gaps
 
-- **WSS is modelled but not wired.** `SipAccount.transport` and the login screen both offer it, and `SipEngine.register` builds a `wss://` server address, but the liblinphone `Core` still has no ws transport enabled — a WSS login will not register. UDP/TCP/TLS map correctly.
+- **WSS cannot work with the current SIP dependency.** This is a missing capability, not a setting left switched off. `org.linphone:linphone-sdk-android:5.3.110` is built without WebSocket transport, verified against the AAR: `TransportType` declares only `Udp`/`Tcp`/`Tls`/`Dtls`; `liblinphone.so` has udp, stream (TCP) and tls listening points but no websocket one; and the string "websocket" appears zero times in any `.so` it ships. So extension 99991 cannot register no matter how the address is spelled.
+
+  The transport is therefore disabled in the UI and rejected up front by `SipEngine.register`, rather than hanging until the sign-in timeout and looking like a network fault. Supporting it means replacing the SDK with a build that includes the transport, then flipping `SipCapabilities.WSS_SUPPORTED`. UDP/TCP/TLS all map correctly and are supported by the binary.
 - No push token registration to the PBX gateway yet (TODO in `IpCallFirebaseService`).
 - Multi-account (UDP + WSS simultaneously) is modelled but the UI exposes one account.
 - SIP credentials sit in plain DataStore — see "Before release".
-- No tests.
+- Test coverage is JVM-only and limited to pure logic (proxy/identity strings, contact initials, dialpad
+  formatting). The call state machine and the Telecom bridge have none, and both need instrumented tests.
 - No video; `PhoneAccount` is audio-only by design.
