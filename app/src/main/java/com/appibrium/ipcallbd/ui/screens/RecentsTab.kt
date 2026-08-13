@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.CallMissed
 import androidx.compose.material.icons.automirrored.filled.CallReceived
@@ -48,8 +49,18 @@ fun RecentsTab(vm: MainViewModel) {
         }
 
         if (entries.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No calls yet", color = scheme.onSurfaceVariant)
+            if (missedOnly) {
+                EmptyState(
+                    icon = Icons.Filled.CheckCircle,
+                    title = "No missed calls",
+                    body = "Calls you did not pick up will be listed here.",
+                )
+            } else {
+                EmptyState(
+                    icon = Icons.Filled.Call,
+                    title = "No calls yet",
+                    body = "Calls you make and receive will appear here.",
+                )
             }
         } else {
             LazyColumn {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,7 +18,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appibrium.ipcallbd.core.SipTransport
+import com.appibrium.ipcallbd.ui.LoginState
 import com.appibrium.ipcallbd.ui.MainViewModel
 
 /** Screen 1 — sign in. Server domain and transport come from BuildConfig, per design. */
@@ -29,6 +32,10 @@ fun LoginScreen(vm: MainViewModel, onSignedIn: () -> Unit) {
     var password by rememberSaveable { mutableStateOf(prefill?.password ?: "") }
     var transport by rememberSaveable { mutableStateOf(prefill?.transport ?: SipTransport.UDP) }
     val scheme = MaterialTheme.colorScheme
+
+    val loginState by vm.loginState.collectAsStateWithLifecycle()
+    val submitting = loginState is LoginState.Submitting
+    val error = (loginState as? LoginState.Failed)?.message
 
     Column(
         modifier = Modifier
@@ -55,9 +62,11 @@ fun LoginScreen(vm: MainViewModel, onSignedIn: () -> Unit) {
 
         OutlinedTextField(
             value = username,
-            onValueChange = { username = it },
+            onValueChange = { username = it; vm.dismissLoginError() },
             label = { Text("Username") },
             singleLine = true,
+            enabled = !submitting,
+            isError = error != null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
@@ -65,9 +74,11 @@ fun LoginScreen(vm: MainViewModel, onSignedIn: () -> Unit) {
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(
             value = password,
-            onValueChange = { password = it },
+            onValueChange = { password = it; vm.dismissLoginError() },
             label = { Text("Password") },
             singleLine = true,
+            enabled = !submitting,
+            isError = error != null,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
@@ -79,23 +90,47 @@ fun LoginScreen(vm: MainViewModel, onSignedIn: () -> Unit) {
             options.forEachIndexed { index, option ->
                 SegmentedButton(
                     selected = transport == option,
-                    onClick = { transport = option },
+                    onClick = { transport = option; vm.dismissLoginError() },
+                    enabled = !submitting,
                     shape = SegmentedButtonDefaults.itemShape(index, options.size),
                 ) { Text(option.name) }
             }
         }
 
+        if (error != null) {
+            Spacer(Modifier.height(16.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(scheme.error.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(Icons.Filled.ErrorOutline, null, tint = scheme.error, modifier = Modifier.size(20.dp))
+                Text(error, fontSize = 14.sp, color = scheme.error)
+            }
+        }
+
         Spacer(Modifier.height(28.dp))
         Button(
-            onClick = {
-                vm.login(username.trim(), password, transport)
-                onSignedIn()
-            },
-            enabled = username.isNotBlank() && password.isNotBlank(),
+            onClick = { vm.login(username.trim(), password, transport, onSignedIn) },
+            enabled = username.isNotBlank() && password.isNotBlank() && !submitting,
             modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = CircleShape,
             colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-        ) { Text("Sign in", fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+        ) {
+            if (submitting) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    color = scheme.onPrimary,
+                    strokeWidth = 2.dp,
+                )
+                Spacer(Modifier.width(12.dp))
+                Text("Registering…", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            } else {
+                Text("Sign in", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            }
+        }
 
         Spacer(Modifier.weight(1f))
         Text("IP CALL BD · v1.0.0", fontSize = 12.sp, color = scheme.onSurfaceVariant)

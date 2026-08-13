@@ -37,8 +37,8 @@ These were all latent in the initial commit and are worth knowing about before t
 5. CDR API client — the documentation is published in the PBX Portal; pull it and add `data/remote/`.
 6. OEM battery-management pass (Xiaomi/Oppo/Vivo autostart).
 7. Instrumented tests for the call state machine; unit tests for CallLog mapping.
-8. Settings screen — nothing currently calls `MainViewModel.logout()`, and `themeMode` is held in memory
-   with no control bound to it and no persistence.
+8. Review `SettingsScreen` and the home top app bar against the design file — both are additions
+   outside the approved seven screens.
 
 ## Things to decide with the PBX team
 - Push payload shape and the token registration endpoint.

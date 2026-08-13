@@ -49,6 +49,12 @@ Screen map — design file to code:
 | Incoming (lock screen) | `ui/screens/IncomingCallScreen.kt` + `call/IncomingCallActivity.kt` |
 | In-call | `ui/screens/InCallScreen.kt` |
 | Battery dialog | `ui/screens/BatteryOptimizationGate.kt` |
+| _(not in the design)_ | `ui/screens/SettingsScreen.kt` |
+
+`SettingsScreen` and the top app bar that reaches it are additions, not part of the approved seven.
+They exist because sign-out and the theme toggle had no entry point at all. Check both against the
+design file before release — the dialpad keys are still 84dp, but the top bar does take height from
+the number display above them.
 
 ## Device-level integration
 
@@ -77,6 +83,5 @@ Screen map — design file to code:
 - No push token registration to the PBX gateway yet (TODO in `IpCallFirebaseService`).
 - Multi-account (UDP + WSS simultaneously) is modelled but the UI exposes one account.
 - SIP credentials sit in plain DataStore — see "Before release".
-- No settings screen, so `MainViewModel.logout()` and `themeMode` have no UI; the theme follows the system and is not persisted.
 - No tests.
 - No video; `PhoneAccount` is audio-only by design.

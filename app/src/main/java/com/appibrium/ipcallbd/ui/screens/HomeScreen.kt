@@ -6,11 +6,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appibrium.ipcallbd.core.CallState
 import com.appibrium.ipcallbd.ui.MainViewModel
@@ -22,14 +24,33 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 }
 
 /** Screens 2-4 plus the in-app call overlays (5-6) and the battery dialog (7). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(vm: MainViewModel) {
+fun HomeScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.DIALPAD) }
     val call by vm.activeCall.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
 
     Scaffold(
         containerColor = scheme.background,
+        topBar = {
+            // Not in the approved seven-screen design — added because settings had
+            // no entry point. The dialpad keys stay 84dp; the number display above
+            // them absorbs the height, since it is the weighted row.
+            TopAppBar(
+                title = { Text(tab.label, fontSize = 20.sp) },
+                actions = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Filled.Settings, "Settings")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = scheme.background,
+                    titleContentColor = scheme.onBackground,
+                    actionIconContentColor = scheme.onSurfaceVariant,
+                ),
+            )
+        },
         bottomBar = {
             NavigationBar(containerColor = scheme.surfaceVariant) {
                 Tab.entries.forEach { entry ->
