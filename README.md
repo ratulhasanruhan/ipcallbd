@@ -70,13 +70,25 @@ the number display above them.
 
 ## Before release
 
-1. Move SIP credentials out of plain DataStore into EncryptedSharedPreferences / Keystore.
-2. Switch the default transport to TLS + WSS; UDP 5060 is fine for lab testing only.
-3. Add the CDR API client once the PortaSwitch docs land (a `data/remote/` package).
-4. Add call-quality telemetry (MOS, jitter) from `Call.audioStats`.
-5. Test on an OEM device with aggressive battery management, screen off, over mobile data.
-6. Split the APK by ABI. liblinphone ships native libraries for every ABI, which is most of the
-   152 MB debug APK; an `abi` split or a bundle cuts what QA and the store actually download.
+1. Switch the default transport to TLS; UDP 5060 is fine for lab testing only.
+2. Add the CDR API client once the PortaSwitch docs land (a `data/remote/` package).
+3. Add call-quality telemetry (MOS, jitter) from `Call.audioStats`.
+4. Test on an OEM device with aggressive battery management, screen off, over mobile data.
+5. Ship via `./gradlew :app:bundleRelease`. The release APK is limited to `arm64-v8a` +
+   `armeabi-v7a`, but a bundle splits per-ABI properly; debug keeps every ABI so x86_64
+   emulators still work.
+6. Set up release signing — there is no `signingConfig`, so `assembleRelease` is unsigned.
+
+### Credential storage
+
+The SIP password is encrypted against the Android Keystore via `SecureCredentialStore`
+(`EncryptedSharedPreferences`); everything else about the account sits in plain DataStore, which is
+fine — an extension number and a domain are not secrets. A password written by an older build is
+lifted out of DataStore at startup by `AccountRepository.migrateLegacyPassword`.
+
+If the master key is ever unusable — a device-to-device restore copies the encrypted file but not
+the hardware key — the store is discarded and rebuilt, and the user signs in again. That is
+deliberate: the alternative is throwing on every launch.
 
 ## Known gaps
 
@@ -85,7 +97,6 @@ the number display above them.
   The transport is therefore disabled in the UI and rejected up front by `SipEngine.register`, rather than hanging until the sign-in timeout and looking like a network fault. Supporting it means replacing the SDK with a build that includes the transport, then flipping `SipCapabilities.WSS_SUPPORTED`. UDP/TCP/TLS all map correctly and are supported by the binary.
 - No push token registration to the PBX gateway yet (TODO in `IpCallFirebaseService`).
 - Multi-account (UDP + WSS simultaneously) is modelled but the UI exposes one account.
-- SIP credentials sit in plain DataStore — see "Before release".
 - Test coverage is JVM-only and limited to pure logic (proxy/identity strings, contact initials, dialpad
   formatting). The call state machine and the Telecom bridge have none, and both need instrumented tests.
 - No video; `PhoneAccount` is audio-only by design.

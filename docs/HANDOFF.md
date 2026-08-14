@@ -7,7 +7,8 @@
 - Self-managed ConnectionService with lock-screen presentation and a full-screen fallback activity;
   incoming *and* outgoing calls are reported to Telecom.
 - Foreground service + boot receiver keeping registration alive; FCM wake hook.
-- Room call history, DataStore account store, device contacts reader.
+- Room call history, device contacts reader, and an account store whose password is encrypted
+  against the Keystore (`SecureCredentialStore`), with migration off the old plaintext DataStore key.
 - All seven screens in Compose, dark and light themes from the design palette.
 
 ## Fixed after the first scaffold pass

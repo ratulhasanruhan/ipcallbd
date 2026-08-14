@@ -40,6 +40,14 @@ android {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // liblinphone ships native libraries for every ABI, which is the bulk
+            // of the ~152 MB universal APK. Real handsets are arm; dropping x86
+            // roughly quarters the release download. Debug keeps every ABI so
+            // x86_64 emulators still work.
+            //
+            // Prefer `./gradlew :app:bundleRelease` for Play — the bundle splits
+            // per-ABI on its own and makes this filter redundant.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
         debug { applicationIdSuffix = ".debug" }
     }
@@ -76,6 +84,7 @@ dependencies {
     ksp(libs.room.compiler)
 
     implementation(libs.datastore.preferences)
+    implementation(libs.security.crypto)
     implementation(libs.coroutines.android)
     implementation(libs.accompanist.permissions)
 
