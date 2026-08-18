@@ -23,6 +23,14 @@ private val darkScheme = darkColorScheme(
     onSurfaceVariant = DarkPalette.OnSurfaceVariant,
     outline = DarkPalette.Outline,
     error = Brand.Danger,
+    // Left unset, Material3 substitutes its own lilac for these. Anything that
+    // paints a selected/tonal surface picks them up — SegmentedButton uses
+    // secondaryContainer for the active segment — so an unset slot shows up as
+    // stock M3 purple in the middle of an orange-branded screen.
+    secondaryContainer = DarkPalette.AvatarBg,
+    onSecondaryContainer = Brand.OrangeSoftDark,
+    primaryContainer = DarkPalette.AvatarBg,
+    onPrimaryContainer = Brand.OrangeSoftDark,
 )
 
 private val lightScheme = lightColorScheme(
@@ -37,6 +45,11 @@ private val lightScheme = lightColorScheme(
     onSurfaceVariant = LightPalette.OnSurfaceVariant,
     outline = LightPalette.Outline,
     error = Brand.Danger,
+    // See the dark scheme above.
+    secondaryContainer = LightPalette.AvatarBg,
+    onSecondaryContainer = Brand.OrangeSoftLight,
+    primaryContainer = LightPalette.AvatarBg,
+    onPrimaryContainer = Brand.OrangeSoftLight,
 )
 
 private val typography = Typography(

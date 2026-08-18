@@ -8,7 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.appibrium.ipcallbd.core.ActiveCall
 import com.appibrium.ipcallbd.core.CallDirection
 import com.appibrium.ipcallbd.core.CallState
@@ -32,6 +36,20 @@ class IncomingCallActivity : ComponentActivity() {
         setContent {
             val vm: MainViewModel = viewModel(factory = MainViewModel.Factory)
             val live by vm.activeCall.collectAsStateWithLifecycle()
+
+            // The intent extras only stand in for the window between this activity
+            // starting and the engine's first emission — a placeholder, not a
+            // source of truth.
+            var seenLiveCall by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(live) { if (live != null) seenLiveCall = true }
+
+            // The caller gave up, or the call was answered elsewhere (the
+            // notification action, a Bluetooth headset, the system UI). Either way
+            // there is no longer anything to accept here.
+            LaunchedEffect(live, seenLiveCall) {
+                if (seenLiveCall && live == null) finish()
+            }
+
             val call = live ?: ActiveCall(
                 callId = number,
                 remoteNumber = number,
@@ -39,11 +57,18 @@ class IncomingCallActivity : ComponentActivity() {
                 state = CallState.INCOMING,
                 direction = CallDirection.INCOMING,
             )
+
+            // Once the call is up this window has served its purpose, whoever
+            // answered it.
+            LaunchedEffect(call.state) {
+                if (call.state == CallState.CONNECTED) { startInCall(); finish() }
+            }
+
             IpCallTheme {
                 IncomingCallScreen(
                     call = call,
-                    onAnswer = { vm.answer(); startInCall(); finish() },
-                    onDecline = { vm.decline(); finish() },
+                    onAnswer = { CallNotifications.clearIncoming(this); vm.answer() },
+                    onDecline = { CallNotifications.clearIncoming(this); vm.decline(); finish() },
                 )
             }
         }

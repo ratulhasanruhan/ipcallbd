@@ -20,18 +20,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appibrium.ipcallbd.core.SipTransport
-import com.appibrium.ipcallbd.sip.SipCapabilities
 import com.appibrium.ipcallbd.ui.LoginState
 import com.appibrium.ipcallbd.ui.MainViewModel
 
-/** Screen 1 — sign in. Server domain and transport come from BuildConfig, per design. */
+/**
+ * Screen 1 — sign in. Server domain comes from BuildConfig, per design.
+ *
+ * There is no transport picker: [SipCapabilities] documents that the bundled
+ * liblinphone has no WebSocket transport at all, so UDP is the only choice this
+ * build can register on. Offering a two-way toggle where one side always fails
+ * is worse than offering none.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreen(vm: MainViewModel, onSignedIn: () -> Unit) {
     val prefill = remember { vm.devPrefill() }
     var username by rememberSaveable { mutableStateOf(prefill?.username ?: "") }
     var password by rememberSaveable { mutableStateOf(prefill?.password ?: "") }
-    var transport by rememberSaveable { mutableStateOf(prefill?.transport ?: SipTransport.UDP) }
     val scheme = MaterialTheme.colorScheme
 
     val loginState by vm.loginState.collectAsStateWithLifecycle()
@@ -85,28 +90,6 @@ fun LoginScreen(vm: MainViewModel, onSignedIn: () -> Unit) {
             shape = RoundedCornerShape(12.dp),
         )
 
-        Spacer(Modifier.height(16.dp))
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            val options = listOf(SipTransport.UDP, SipTransport.WSS)
-            options.forEachIndexed { index, option ->
-                val supported = option != SipTransport.WSS || SipCapabilities.WSS_SUPPORTED
-                SegmentedButton(
-                    selected = transport == option,
-                    onClick = { transport = option; vm.dismissLoginError() },
-                    enabled = !submitting && supported,
-                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                ) { Text(option.name) }
-            }
-        }
-        if (!SipCapabilities.WSS_SUPPORTED) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "WSS needs a SIP stack built with WebSocket support; this build has none.",
-                fontSize = 12.sp,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
 
         if (error != null) {
             Spacer(Modifier.height(16.dp))
@@ -124,7 +107,7 @@ fun LoginScreen(vm: MainViewModel, onSignedIn: () -> Unit) {
 
         Spacer(Modifier.height(28.dp))
         Button(
-            onClick = { vm.login(username.trim(), password, transport, onSignedIn) },
+            onClick = { vm.login(username.trim(), password, SipTransport.UDP, onSignedIn) },
             enabled = username.isNotBlank() && password.isNotBlank() && !submitting,
             modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = CircleShape,

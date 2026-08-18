@@ -14,8 +14,10 @@ import androidx.lifecycle.lifecycleScope
 import com.appibrium.ipcallbd.IpCallApp
 import com.appibrium.ipcallbd.MainActivity
 import com.appibrium.ipcallbd.R
+import com.appibrium.ipcallbd.call.CallNotifications
 import com.appibrium.ipcallbd.core.RegistrationState
 import com.appibrium.ipcallbd.telecom.TelecomBridge
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -47,18 +49,30 @@ class SipService : LifecycleService() {
             TelecomBridge.reportIncomingCall(this, number, name)
         }
         engine.onCallConnected = {
+            CallNotifications.clearIncoming(this)
             goForeground(inCall = true)
             TelecomBridge.reportCallActive()
         }
-        engine.onCallEnded = {
+        engine.onCallEnded = { missed, number, name ->
+            CallNotifications.clearIncoming(this)
+            if (missed) CallNotifications.showMissed(this, number, name)
             TelecomBridge.reportCallEnded()
             goForeground(inCall = false)
         }
         engine.start()
 
+        // Boot, an FCM wake and a restart after a process kill all start this
+        // service without knowing whether anyone is signed in. Holding an ongoing
+        // "Offline" notification for a logged-out install is just noise, so bow
+        // out as soon as we can see there is no account.
         lifecycleScope.launch {
+            if (accounts.account.first() == null) {
+                stopSelf()
+                return@launch
+            }
             accounts.account.filterNotNull().collectLatest { engine.register(it) }
         }
+        registerForPush()
         lifecycleScope.launch {
             engine.registration.collectLatest { state ->
                 lastState = state
@@ -78,8 +92,24 @@ class SipService : LifecycleService() {
                 engine.unregister()
                 stopSelf()
             }
+            ACTION_PUSH -> engine.onPushReceived(intent.getStringExtra(EXTRA_CALL_ID))
         }
         return START_STICKY
+    }
+
+    /**
+     * Asks Firebase for the current token and hands it to the SIP stack, so the
+     * REGISTER carries pn- parameters the PBX can push to. Done here rather than
+     * only in [com.appibrium.ipcallbd.push.IpCallFirebaseService.onNewToken],
+     * which fires once per install — after that the token is only available by
+     * asking for it.
+     */
+    private fun registerForPush() {
+        runCatching {
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                if (!token.isNullOrBlank()) engine.setPushToken(token)
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -134,9 +164,14 @@ class SipService : LifecycleService() {
         private const val NOTIF_ID = 1001
         const val ACTION_REFRESH = "com.appibrium.ipcallbd.REFRESH"
         const val ACTION_LOGOUT = "com.appibrium.ipcallbd.LOGOUT"
+        const val ACTION_PUSH = "com.appibrium.ipcallbd.PUSH"
+        const val EXTRA_CALL_ID = "call_id"
 
-        fun start(context: Context, action: String? = null) {
-            val intent = Intent(context, SipService::class.java).apply { this.action = action }
+        fun start(context: Context, action: String? = null, callId: String? = null) {
+            val intent = Intent(context, SipService::class.java).apply {
+                this.action = action
+                callId?.let { putExtra(EXTRA_CALL_ID, it) }
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {

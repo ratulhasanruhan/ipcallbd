@@ -116,7 +116,13 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Answer / decline from the incoming-call notification -->
+        <receiver
+            android:name=".call.CallActionReceiver"
+            android:exported="false" />
     </application>
 </manifest>

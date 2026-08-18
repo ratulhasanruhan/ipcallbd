@@ -56,7 +56,14 @@ class SipEngine(
     /** Set by SipService so the telecom layer can be told about new calls. */
     var onIncomingCall: ((remoteNumber: String, remoteName: String?) -> Unit)? = null
     var onCallConnected: (() -> Unit)? = null
-    var onCallEnded: (() -> Unit)? = null
+    var onCallEnded: ((missed: Boolean, remoteNumber: String, remoteName: String?) -> Unit)? = null
+
+    /**
+     * FCM registration token, once Firebase has issued one. Held here because the
+     * token usually arrives before the account does — [register] reads it back so
+     * whichever lands second still produces a REGISTER carrying the pn- params.
+     */
+    private var pushToken: String? = null
 
     /** StreamsRunning repeats on every renegotiation; only the first one is a "connected" edge. */
     private var reportedConnected = false
@@ -117,12 +124,15 @@ class SipEngine(
                     reportedConnected = false
                     currentCall = null
                     _activeCall.value = null
-                    onCallEnded?.invoke()
+                    onCallEnded?.invoke(direction == CallDirection.MISSED, number, name)
                 }
                 else -> Unit
             }
         }
     }
+
+    /** True once [start] has built the Core, so callers can skip work that needs it. */
+    val isRunning: Boolean get() = core != null
 
     fun start() {
         if (core != null) return
@@ -136,8 +146,18 @@ class SipEngine(
         created.isMediaEncryptionMandatory = false
         created.isEchoCancellationEnabled = true
         created.isAdaptiveRateControlEnabled = true
+        // A self-managed Telecom app gets no ringtone from the system — the system
+        // only owns audio focus and the lock-screen slot, and expects the app to
+        // ring. Letting the SIP stack do it keeps the ringtone tied to the actual
+        // SIP dialogue, so it stops on CANCEL without any bookkeeping here.
+        created.isNativeRingingEnabled = true
+        created.isVibrationOnIncomingCallEnabled = true
+        // Doze can stall the iterate loop; a slower background schedule is still
+        // enough to answer an INVITE that a push woke us up for.
+        created.isAutoIterateEnabled = true
         created.start()
         core = created
+        applyPushConfig(created)
     }
 
     fun stop() {
@@ -184,11 +204,55 @@ class SipEngine(
         params.isRegisterEnabled = true
         params.isOutboundProxyEnabled = false
         params.expires = 300
+        // Let the PBX wake us through FCM. Without this the REGISTER carries no
+        // pn- params, the server has no way to reach a dozing handset, and
+        // incoming calls only arrive while the socket happens to still be alive.
+        params.pushNotificationAllowed = true
+        params.remotePushNotificationAllowed = true
         account.stunServer?.let { params.natPolicy = core.createNatPolicy().apply { stunServer = it; isStunEnabled = true; isIceEnabled = account.iceEnabled } }
 
         core.addAccount(core.createAccount(params))
         core.defaultAccount = core.accountList.firstOrNull()
         core.refreshRegisters()
+    }
+
+    /**
+     * Hands the FCM registration token to the SIP stack, which folds it into the
+     * Contact header of the next REGISTER as `pn-prid`. Safe to call before
+     * [start]; the token is replayed once the Core exists.
+     */
+    fun setPushToken(token: String) {
+        if (token == pushToken) return
+        pushToken = token
+        core?.let {
+            applyPushConfig(it)
+            it.refreshRegisters()
+        }
+    }
+
+    /**
+     * Wakes the stack for a push the PBX just sent. liblinphone re-establishes the
+     * connection and waits for the INVITE that the push announced, rather than
+     * assuming the socket survived Doze.
+     */
+    fun onPushReceived(callId: String?) {
+        val core = core ?: return
+        // Coming out of Doze the sockets are usually dead but the stack does not
+        // know it yet. Bouncing reachability forces a fresh REGISTER instead of
+        // waiting for the keepalive to notice.
+        core.setNetworkReachable(false)
+        core.setNetworkReachable(true)
+        runCatching { core.processPushNotification(callId) }
+    }
+
+    private fun applyPushConfig(core: Core) {
+        val token = pushToken ?: return
+        core.pushNotificationConfig?.apply {
+            provider = FCM_PROVIDER
+            prid = token
+            param = context.packageName
+            remoteToken = token
+        }
     }
 
     fun unregister() {
@@ -198,13 +262,20 @@ class SipEngine(
         _registration.value = RegistrationState.CLEARED
     }
 
-    fun call(number: String) {
-        val core = core ?: return
-        val domain = core.defaultAccount?.params?.identityAddress?.domain ?: return
-        val address = Factory.instance().createAddress("sip:" + number + "@" + domain) ?: return
-        val params = core.createCallParams(null) ?: return
+    /**
+     * Sends the INVITE. Returns false when there is nothing to send it with — no
+     * Core, or no registered account to derive the domain from. The caller has to
+     * know: Telecom has already put a connection into DIALING by this point, and
+     * an INVITE that was never sent produces no call state at all, so the
+     * connection would sit there ringing out forever.
+     */
+    fun call(number: String): Boolean {
+        val core = core ?: return false
+        val domain = core.defaultAccount?.params?.identityAddress?.domain ?: return false
+        val address = Factory.instance().createAddress("sip:" + number + "@" + domain) ?: return false
+        val params = core.createCallParams(null) ?: return false
         params.mediaEncryption = MediaEncryption.SRTP
-        core.inviteAddressWithParams(address, params)
+        return core.inviteAddressWithParams(address, params) != null
     }
 
     fun answer() {
@@ -219,6 +290,11 @@ class SipEngine(
 
     fun decline() {
         (currentCall ?: core?.currentCall)?.decline(org.linphone.core.Reason.Declined)
+    }
+
+    /** Silences the ringtone without touching the call, for Telecom's "silence ringer". */
+    fun stopRinging() {
+        core?.stopRinging()
     }
 
     fun setMuted(muted: Boolean) {
@@ -257,5 +333,10 @@ class SipEngine(
             onHold = state == CallState.HELD,
             encrypted = call.currentParams?.mediaEncryption == MediaEncryption.SRTP,
         )
+    }
+
+    private companion object {
+        /** The pn-provider value liblinphone and the Flexisip/PortaSwitch side agree on for Android. */
+        const val FCM_PROVIDER = "fcm"
     }
 }

@@ -6,15 +6,20 @@ import android.telecom.Connection
 import android.telecom.DisconnectCause
 import androidx.annotation.RequiresApi
 import com.appibrium.ipcallbd.IpCallApp
+import com.appibrium.ipcallbd.call.CallNotifications
 
 /**
  * One system-level connection per SIP call. The system uses this to own audio
  * focus, route Bluetooth/speaker and show the call on the lock screen.
  */
 @RequiresApi(Build.VERSION_CODES.O)
-class IpCallConnection : Connection() {
+class IpCallConnection(
+    private val number: String,
+    private val callerName: String?,
+) : Connection() {
 
     private val engine get() = IpCallApp.instance.container.sip
+    private val context get() = IpCallApp.instance
 
     init {
         connectionProperties = PROPERTY_SELF_MANAGED
@@ -28,11 +33,28 @@ class IpCallConnection : Connection() {
     // so the system state always follows the real SIP dialogue rather than
     // optimistically assuming the request succeeded.
 
+    /**
+     * A self-managed connection draws nothing by itself — the system hands the
+     * call back to the app to present. This is the point at which our incoming
+     * call UI is allowed to come up, so it is where the full-screen notification
+     * is posted rather than at report time.
+     */
+    override fun onShowIncomingCallUi() {
+        CallNotifications.showIncoming(context, number, callerName)
+    }
+
+    /** "Silence ringer" from the system UI or a Bluetooth headset. */
+    override fun onSilence() {
+        engine.stopRinging()
+    }
+
     override fun onAnswer() {
+        CallNotifications.clearIncoming(context)
         engine.answer()
     }
 
     override fun onReject() {
+        CallNotifications.clearIncoming(context)
         engine.decline()
         finish(DisconnectCause.REJECTED)
     }

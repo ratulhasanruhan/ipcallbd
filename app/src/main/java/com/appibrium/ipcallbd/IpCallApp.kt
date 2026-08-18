@@ -28,13 +28,22 @@ class IpCallApp : Application() {
             NotificationChannel(CHANNEL_CALLS, getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH).apply {
                 setBypassDnd(true)
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                // The ringtone comes from the SIP stack, which starts and stops it
+                // with the SIP dialogue. A channel sound on top of that would play
+                // a second, shorter tone over the ring.
+                setSound(null, null)
+                enableVibration(false)
             }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_MISSED, getString(R.string.channel_missed), NotificationManager.IMPORTANCE_DEFAULT)
         )
     }
 
     companion object {
         const val CHANNEL_REGISTRATION = "registration"
         const val CHANNEL_CALLS = "calls"
+        const val CHANNEL_MISSED = "missed"
         lateinit var instance: IpCallApp
             private set
     }

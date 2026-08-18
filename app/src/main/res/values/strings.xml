@@ -5,4 +5,9 @@
     <string name="notif_registered">Connected and ready for calls</string>
     <string name="notif_registering">Connecting…</string>
     <string name="notif_offline">Offline — tap to reconnect</string>
+    <string name="channel_missed">Missed calls</string>
+    <string name="notif_incoming_title">Incoming call</string>
+    <string name="notif_missed_title">Missed call</string>
+    <string name="action_answer">Answer</string>
+    <string name="action_decline">Decline</string>
 </resources>

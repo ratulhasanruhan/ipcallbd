@@ -5,8 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
-    // Enable once google-services.json is added:
-    // alias(libs.plugins.google.services)
+    alias(libs.plugins.google.services)
 }
 
 // Dev SIP credentials live outside git. Copy local.defaults.properties.example
@@ -27,6 +26,7 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "SIP_DOMAIN", "\"" + dev("sip.domain", "talk.ipcall.bd") + "\"")
         buildConfigField("String", "SIP_WS_URL", "\"" + dev("sip.wsUrl", "wss://talk.ipcall.bd/ws") + "\"")
@@ -49,7 +49,12 @@ android {
             // per-ABI on its own and makes this filter redundant.
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
-        debug { applicationIdSuffix = ".debug" }
+        // No applicationIdSuffix on debug: google-services.json carries a single
+        // client, com.appibrium.ipcallbd, so a suffixed debug build fails the
+        // google-services plugin's package check and ships without FCM — which is
+        // exactly the configuration that needs testing. Add a second client in the
+        // Firebase console if side-by-side installs are wanted back.
+        debug { isMinifyEnabled = false }
     }
 
     compileOptions {
@@ -95,4 +100,7 @@ dependencies {
     implementation(libs.firebase.messaging)
 
     testImplementation(libs.junit)
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

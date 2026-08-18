@@ -39,6 +39,11 @@ fun InCallScreen(vm: MainViewModel, call: ActiveCall) {
     val scheme = MaterialTheme.colorScheme
     val name = call.remoteName ?: call.remoteNumber
 
+    // Reset with the call, so a second call does not inherit the first one's
+    // keypad state or the tones already sent on it.
+    var showKeypad by remember(call.callId) { mutableStateOf(false) }
+    var dtmfSent by remember(call.callId) { mutableStateOf("") }
+
     var elapsed by remember(call.callId) { mutableIntStateOf(0) }
     LaunchedEffect(call.callId, call.state) {
         if (call.state == CallState.CONNECTED) {
@@ -55,11 +60,21 @@ fun InCallScreen(vm: MainViewModel, call: ActiveCall) {
             if (call.encrypted) EncryptionPill()
 
             Spacer(Modifier.weight(0.7f))
-            Avatar(initials = initialsOf(name), seed = call.remoteNumber, size = 120.dp)
-            Spacer(Modifier.height(20.dp))
-            Text(name, fontSize = 30.sp, color = scheme.onBackground)
+            // Four rows of 84dp keys do not fit alongside the portrait, and the
+            // design does not allow shrinking them — so the keypad takes the space
+            // the avatar was using, the way every dialer does it.
+            if (!showKeypad) {
+                Avatar(initials = initialsOf(name), seed = call.remoteNumber, size = 120.dp)
+                Spacer(Modifier.height(20.dp))
+            }
+            Text(name, fontSize = if (showKeypad) 22.sp else 30.sp, color = scheme.onBackground)
             Spacer(Modifier.height(6.dp))
-            Text(call.remoteNumber, fontSize = 15.sp, color = scheme.onSurfaceVariant)
+            Text(
+                text = dtmfSent.ifEmpty { call.remoteNumber },
+                fontSize = 15.sp,
+                fontFamily = if (dtmfSent.isEmpty()) FontFamily.Default else FontFamily.Monospace,
+                color = if (dtmfSent.isEmpty()) scheme.onSurfaceVariant else scheme.onBackground,
+            )
             Spacer(Modifier.height(14.dp))
             Text(
                 when (call.state) {
@@ -72,6 +87,15 @@ fun InCallScreen(vm: MainViewModel, call: ActiveCall) {
 
             Spacer(Modifier.weight(1f))
 
+            if (showKeypad) {
+                InCallKeypad(
+                    onDigit = { digit ->
+                        vm.dtmf(digit)
+                        dtmfSent += digit
+                    },
+                    onClose = { showKeypad = false },
+                )
+            } else {
             val controls = listOf(
                 Triple(if (call.muted) Icons.Filled.MicOff else Icons.Filled.Mic, "Mute", call.muted),
                 Triple(Icons.Filled.Dialpad, "Keypad", false),
@@ -87,6 +111,7 @@ fun InCallScreen(vm: MainViewModel, call: ActiveCall) {
                             ControlButton(icon, label, active) {
                                 when (label) {
                                     "Mute" -> vm.setMuted(!call.muted)
+                                    "Keypad" -> showKeypad = true
                                     "Speaker" -> vm.setSpeaker(!call.speakerOn)
                                     "Hold" -> vm.setHold(!call.onHold)
                                 }
@@ -94,6 +119,7 @@ fun InCallScreen(vm: MainViewModel, call: ActiveCall) {
                         }
                     }
                 }
+            }
             }
 
             Spacer(Modifier.height(18.dp))
@@ -105,6 +131,41 @@ fun InCallScreen(vm: MainViewModel, call: ActiveCall) {
         }
     }
 }
+
+/**
+ * In-call DTMF pad. Each key sends the tone down the established RTP/SIP dialogue
+ * immediately — there is no "send" step, because IVR menus expect the tone at the
+ * moment the key is pressed.
+ */
+@Composable
+private fun InCallKeypad(onDigit: (Char) -> Unit, onClose: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        DTMF_KEYS.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
+                row.forEach { (digit, letters) ->
+                    DialKey(digit, letters) { onDigit(digit.first()) }
+                }
+            }
+        }
+        Text(
+            "Hide keypad",
+            fontSize = 14.sp,
+            color = scheme.secondary,
+            modifier = Modifier.clickable(onClick = onClose).padding(8.dp),
+        )
+    }
+}
+
+private val DTMF_KEYS = listOf(
+    "1" to "", "2" to "ABC", "3" to "DEF",
+    "4" to "GHI", "5" to "JKL", "6" to "MNO",
+    "7" to "PQRS", "8" to "TUV", "9" to "WXYZ",
+    "*" to "", "0" to "+", "#" to "",
+)
 
 @Composable
 private fun ControlButton(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {

@@ -173,7 +173,17 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun decline() = container.sip.decline()
     fun hangup() = container.sip.hangup()
     fun setMuted(m: Boolean) = container.sip.setMuted(m)
-    fun setSpeaker(s: Boolean) = container.sip.setSpeaker(s)
+
+    /**
+     * Prefer the system route so Telecom, Bluetooth and any mirrored UI stay in
+     * step; the SIP stack's own audio device is only touched when there is no
+     * system connection to go through.
+     */
+    @Suppress("DEPRECATION") // See TelecomBridge.setSpeaker.
+    fun setSpeaker(s: Boolean) {
+        if (!TelecomBridge.setSpeaker(s)) container.sip.setSpeaker(s)
+    }
+
     fun setHold(h: Boolean) = container.sip.setHold(h)
     fun dtmf(c: Char) = container.sip.sendDtmf(c)
 

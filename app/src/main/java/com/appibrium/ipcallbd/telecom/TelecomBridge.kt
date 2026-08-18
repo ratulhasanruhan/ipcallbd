@@ -1,14 +1,14 @@
 package com.appibrium.ipcallbd.telecom
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.telecom.CallAudioState
 import android.telecom.Connection
 import android.telecom.DisconnectCause
 import android.telecom.TelecomManager
-import com.appibrium.ipcallbd.call.IncomingCallActivity
+import com.appibrium.ipcallbd.call.CallNotifications
 
 /**
  * Glue between the SIP engine and the system Telecom stack.
@@ -62,6 +62,30 @@ object TelecomBridge {
         connection?.setActive()
     }
 
+    /**
+     * Switches the earpiece/speaker route. When Telecom owns the call the route
+     * has to be changed through the connection, not by reaching into the SIP
+     * stack: the system holds audio focus and will route Bluetooth and wired
+     * headsets itself, and a change made behind its back leaves its idea of the
+     * route — and anything mirroring it, like a watch or a car — stale.
+     *
+     * Returns false when there is no system connection, leaving the caller to
+     * drive the SIP stack's own audio device directly.
+     */
+    // Deprecated in API 34 in favour of requestCallEndpointChange, which does not
+    // exist on the API 26 floor this app supports — the same trade-off already
+    // made for onCallAudioStateChanged in IpCallConnection.
+    @Deprecated("Superseded by requestCallEndpointChange on API 34+")
+    @Suppress("DEPRECATION")
+    fun setSpeaker(on: Boolean): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val c = connection ?: return false
+        c.setAudioRoute(
+            if (on) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE
+        )
+        return true
+    }
+
     fun reportCallEnded() {
         // Telecom logs a warning and leaks the call in the UI if a connection is
         // destroyed without a disconnect cause first.
@@ -72,12 +96,14 @@ object TelecomBridge {
         connection = null
     }
 
+    /**
+     * The pre-26 path, and the escape hatch when Telecom will not take the call.
+     * Goes through a full-screen-intent notification rather than a bare
+     * `startActivity`, which the background activity-start rules drop from
+     * Android 10 up — and this always runs from the SIP service, in the
+     * background, by definition.
+     */
     private fun showFullScreen(context: Context, number: String, name: String?) {
-        val intent = Intent(context, IncomingCallActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            putExtra(IncomingCallActivity.EXTRA_NUMBER, number)
-            putExtra(IncomingCallActivity.EXTRA_NAME, name)
-        }
-        context.startActivity(intent)
+        CallNotifications.showIncoming(context, number, name)
     }
 }

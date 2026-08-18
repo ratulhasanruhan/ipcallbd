@@ -77,8 +77,9 @@ fun DialpadTab(vm: MainViewModel) {
     }
 }
 
+/** Shared with the in-call DTMF keypad. 84dp diameter per the approved design. */
 @Composable
-private fun DialKey(digit: String, letters: String, onClick: () -> Unit) {
+internal fun DialKey(digit: String, letters: String, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
