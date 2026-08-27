@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.google.services)
 }
@@ -34,6 +35,10 @@ android {
         buildConfigField("String", "DEV_USER", "\"" + dev("dev.user") + "\"")
         buildConfigField("String", "DEV_PASS", "\"" + dev("dev.pass") + "\"")
         buildConfigField("String", "DEV_TRANSPORT", "\"" + dev("dev.transport", "udp") + "\"")
+
+        // IPCall BD login API — see docs/IPCall_BD_Login_API_Documentation.pdf.
+        buildConfigField("String", "API_BASE_URL", "\"" + dev("api.baseUrl", "https://ipcall.bd/") + "\"")
+        buildConfigField("String", "API_LOGIN_TOKEN", "\"" + dev("api.loginToken") + "\"")
     }
 
     buildTypes {
@@ -99,7 +104,16 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
 
+    // Login API (docs/IPCall_BD_Login_API_Documentation.pdf).
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.kotlinx.serialization)
+    implementation(libs.okhttp)
+    implementation(libs.kotlinx.serialization.json)
+
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.serialization.json)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.coroutines.test)
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)

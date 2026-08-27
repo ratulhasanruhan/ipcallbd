@@ -7,3 +7,8 @@ sip.wsUrl=wss://talk.ipcall.bd/ws
 dev.user=
 dev.pass=
 dev.transport=udp
+
+# IPCall BD login API (docs/IPCall_BD_Login_API_Documentation.pdf). Get the
+# Bearer token from whoever issues API credentials; never commit the real value.
+api.baseUrl=https://ipcall.bd/
+api.loginToken=

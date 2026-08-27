@@ -12,6 +12,7 @@ import com.appibrium.ipcallbd.core.SipAccount
 import com.appibrium.ipcallbd.core.SipTransport
 import com.appibrium.ipcallbd.data.AppContainer
 import com.appibrium.ipcallbd.data.db.CallLogEntity
+import com.appibrium.ipcallbd.data.repo.LoginResult
 import com.appibrium.ipcallbd.sip.SipService
 import com.appibrium.ipcallbd.telecom.TelecomBridge
 import com.appibrium.ipcallbd.ui.theme.ThemeMode
@@ -77,10 +78,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun clearDial() { _dialInput.value = "" }
 
     /**
-     * Saves the account, then waits for the PBX to actually answer the REGISTER
-     * before reporting success. Sign-in used to navigate straight to the dialpad
-     * without waiting, so a wrong password looked identical to a good one — you
-     * landed on the dialpad with a silent "Offline" pill.
+     * Verifies the extension and password against the IPCall BD login API first
+     * (docs/IPCall_BD_Login_API_Documentation.pdf), then saves the account it
+     * returns and waits for the PBX to actually answer the REGISTER before
+     * reporting success. Sign-in used to navigate straight to the dialpad without
+     * waiting, so a wrong password looked identical to a good one — you landed on
+     * the dialpad with a silent "Offline" pill.
      *
      * A rejected account is cleared again, otherwise `isLoggedIn` stays true and
      * the next launch skips the login screen with credentials known to be bad.
@@ -90,14 +93,23 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             _loginState.value = LoginState.Submitting
 
+            val auth = container.auth.login(username, password)
+            val verified = when (auth) {
+                is LoginResult.Failure -> {
+                    _loginState.value = LoginState.Failed(auth.message)
+                    return@launch
+                }
+                is LoginResult.Success -> auth
+            }
+
             // Drop any prior registration so a stale OK/FAILED is not mistaken
             // for the result of this attempt.
             container.sip.unregister()
             container.accounts.save(
                 SipAccount(
-                    username = username,
-                    password = password,
-                    domain = com.appibrium.ipcallbd.BuildConfig.SIP_DOMAIN,
+                    username = verified.user,
+                    password = verified.password,
+                    domain = verified.domain,
                     transport = transport,
                     port = com.appibrium.ipcallbd.BuildConfig.SIP_UDP_PORT,
                     wsUrl = com.appibrium.ipcallbd.BuildConfig.SIP_WS_URL,
@@ -121,10 +133,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 val reason = container.sip.registrationError.value
                 _loginState.value = LoginState.Failed(
                     reason ?: if (result == null) {
-                        "No answer from ${com.appibrium.ipcallbd.BuildConfig.SIP_DOMAIN}. " +
+                        "No answer from ${verified.domain}. " +
                             "Check your connection and the transport setting."
                     } else {
-                        "The server rejected extension $username. Check the extension and password."
+                        "The server rejected extension ${verified.user}. Check the extension and password."
                     }
                 )
             }
