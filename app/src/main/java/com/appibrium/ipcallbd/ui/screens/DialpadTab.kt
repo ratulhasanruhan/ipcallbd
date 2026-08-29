@@ -1,7 +1,8 @@
 package com.appibrium.ipcallbd.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -29,6 +30,7 @@ private val KEYS = listOf(
 )
 
 /** Screen 2 — oversized dialpad. Key diameter 84dp per the approved design. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DialpadTab(vm: MainViewModel) {
     val input by vm.dialInput.collectAsStateWithLifecycle()
@@ -47,7 +49,16 @@ fun DialpadTab(vm: MainViewModel) {
                     color = if (input.isEmpty()) scheme.onSurfaceVariant.copy(alpha = 0.6f) else scheme.onBackground,
                 )
                 if (input.isNotEmpty()) {
-                    IconButton(onClick = vm::backspace) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .combinedClickable(
+                                onClick = vm::backspace,
+                                onLongClick = vm::clearDial,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.Backspace, "Delete", tint = scheme.onSurfaceVariant)
                     }
                 }
@@ -57,7 +68,17 @@ fun DialpadTab(vm: MainViewModel) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             KEYS.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
-                    row.forEach { (digit, letters) -> DialKey(digit, letters) { vm.appendDigit(digit.first()) } }
+                    row.forEach { (digit, letters) ->
+                        val onLongClick: (() -> Unit)? = if (digit == "0") {
+                            { vm.appendDigit('+') }
+                        } else null
+                        DialKey(
+                            digit = digit,
+                            letters = letters,
+                            onClick = { vm.appendDigit(digit.first()) },
+                            onLongClick = onLongClick,
+                        )
+                    }
                 }
             }
         }
@@ -68,7 +89,10 @@ fun DialpadTab(vm: MainViewModel) {
                 .size(76.dp)
                 .clip(CircleShape)
                 .background(scheme.primary)
-                .clickable(enabled = input.isNotEmpty()) { vm.call(input) },
+                .combinedClickable(
+                    enabled = input.isNotEmpty(),
+                    onClick = { vm.call(input) },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Filled.Call, "Call", tint = scheme.onPrimary, modifier = Modifier.size(34.dp))
@@ -78,15 +102,24 @@ fun DialpadTab(vm: MainViewModel) {
 }
 
 /** Shared with the in-call DTMF keypad. 84dp diameter per the approved design. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun DialKey(digit: String, letters: String, onClick: () -> Unit) {
+internal fun DialKey(
+    digit: String,
+    letters: String,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
             .size(84.dp)
             .clip(CircleShape)
             .background(scheme.surface)
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

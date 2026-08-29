@@ -16,6 +16,9 @@ interface CallLogDao {
     @Insert
     suspend fun insert(entry: CallLogEntity): Long
 
+    @Query("DELETE FROM call_log WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
     @Query("DELETE FROM call_log")
     suspend fun clear()
 }

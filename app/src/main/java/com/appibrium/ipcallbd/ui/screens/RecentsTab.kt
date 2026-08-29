@@ -4,9 +4,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.CallMissed
 import androidx.compose.material.icons.automirrored.filled.CallReceived
@@ -31,18 +33,33 @@ import java.util.Locale
 @Composable
 fun RecentsTab(vm: MainViewModel) {
     var missedOnly by rememberSaveable { mutableStateOf(false) }
+    var showClearDialog by remember { mutableStateOf(false) }
+    var entryToDelete by remember { mutableStateOf<CallLogEntity?>(null) }
     val all by vm.callLog.collectAsStateWithLifecycle()
     val missed by vm.missedLog.collectAsStateWithLifecycle()
     val entries = if (missedOnly) missed else all
     val scheme = MaterialTheme.colorScheme
 
     Column(Modifier.fillMaxSize()) {
-        Text(
-            "Recents",
-            fontSize = 26.sp,
-            color = scheme.onBackground,
-            modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 10.dp),
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Recents",
+                fontSize = 26.sp,
+                color = scheme.onBackground,
+            )
+            if (entries.isNotEmpty()) {
+                TextButton(onClick = { showClearDialog = true }) {
+                    Text("Clear All", color = scheme.error)
+                }
+            }
+        }
+
         Row(Modifier.padding(start = 20.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !missedOnly, onClick = { missedOnly = false }, label = { Text("All") })
             FilterChip(selected = missedOnly, onClick = { missedOnly = true }, label = { Text("Missed") })
@@ -64,14 +81,66 @@ fun RecentsTab(vm: MainViewModel) {
             }
         } else {
             LazyColumn {
-                items(entries, key = { it.id }) { entry -> RecentRow(entry) { vm.call(entry.number) } }
+                items(entries, key = { it.id }) { entry ->
+                    RecentRow(
+                        entry = entry,
+                        onCall = { vm.call(entry.number) },
+                        onDelete = { entryToDelete = entry },
+                    )
+                }
             }
         }
+    }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = scheme.surface,
+            title = { Text("Clear all recents?") },
+            text = { Text("This will permanently remove all entries from your call history.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.clearCallLog()
+                    showClearDialog = false
+                }) {
+                    Text("Clear", color = scheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    entryToDelete?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { entryToDelete = null },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = scheme.surface,
+            title = { Text("Delete call record?") },
+            text = { Text("Remove call record for ${entry.displayName ?: entry.number}?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.deleteCallLog(entry.id)
+                    entryToDelete = null
+                }) {
+                    Text("Delete", color = scheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { entryToDelete = null }) { Text("Cancel") }
+            },
+        )
     }
 }
 
 @Composable
-private fun RecentRow(entry: CallLogEntity, onCall: () -> Unit) {
+private fun RecentRow(
+    entry: CallLogEntity,
+    onCall: () -> Unit,
+    onDelete: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val missed = entry.direction == CallDirection.MISSED
     val icon = when (entry.direction) {
@@ -82,7 +151,10 @@ private fun RecentRow(entry: CallLogEntity, onCall: () -> Unit) {
     val title = entry.displayName ?: entry.number
 
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onCall).padding(horizontal = 20.dp, vertical = 11.dp),
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onCall)
+            .padding(horizontal = 20.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -95,7 +167,12 @@ private fun RecentRow(entry: CallLogEntity, onCall: () -> Unit) {
             }
         }
         Text(timeLabel(entry.startedAtMs), fontSize = 12.sp, color = scheme.onSurfaceVariant)
-        Icon(Icons.Filled.Call, "Call back", tint = scheme.secondary)
+        IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.Filled.DeleteOutline, "Delete record", tint = scheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+        }
+        IconButton(onClick = onCall, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.Filled.Call, "Call back", tint = scheme.secondary, modifier = Modifier.size(20.dp))
+        }
     }
 }
 

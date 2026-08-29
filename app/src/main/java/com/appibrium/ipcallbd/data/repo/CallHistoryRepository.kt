@@ -12,4 +12,8 @@ class CallHistoryRepository(private val dao: CallLogDao) {
     suspend fun record(number: String, name: String?, direction: CallDirection, startedAtMs: Long, durationSec: Int) {
         dao.insert(CallLogEntity(number = number, displayName = name, direction = direction, startedAtMs = startedAtMs, durationSec = durationSec))
     }
+
+    suspend fun delete(id: Long) = dao.deleteById(id)
+
+    suspend fun clear() = dao.clear()
 }

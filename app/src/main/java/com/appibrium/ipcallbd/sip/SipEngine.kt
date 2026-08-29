@@ -2,7 +2,9 @@ package com.appibrium.ipcallbd.sip
 
 import android.content.Context
 import com.appibrium.ipcallbd.core.ActiveCall
+import com.appibrium.ipcallbd.core.AppAudioDevice
 import com.appibrium.ipcallbd.core.CallDirection
+import com.appibrium.ipcallbd.core.CallQuality
 import com.appibrium.ipcallbd.core.CallState
 import com.appibrium.ipcallbd.core.RegistrationState
 import com.appibrium.ipcallbd.core.SipAccount
@@ -303,11 +305,28 @@ class SipEngine(
     }
 
     fun setSpeaker(on: Boolean) {
+        setAudioDevice(if (on) AppAudioDevice.SPEAKER else AppAudioDevice.EARPIECE)
+    }
+
+    fun setAudioDevice(device: AppAudioDevice) {
         val core = core ?: return
-        val type = if (on) AudioDevice.Type.Speaker else AudioDevice.Type.Earpiece
-        core.audioDevices.firstOrNull { it.type == type && it.hasCapability(AudioDevice.Capabilities.CapabilityPlay) }
-            ?.let { core.outputAudioDevice = it }
-        _activeCall.value = _activeCall.value?.copy(speakerOn = on)
+        val targetType = when (device) {
+            AppAudioDevice.SPEAKER -> AudioDevice.Type.Speaker
+            AppAudioDevice.BLUETOOTH -> AudioDevice.Type.Bluetooth
+            AppAudioDevice.HEADSET -> AudioDevice.Type.Headset
+            AppAudioDevice.EARPIECE -> AudioDevice.Type.Earpiece
+        }
+        val audioDevice = core.audioDevices.firstOrNull {
+            it.type == targetType && it.hasCapability(AudioDevice.Capabilities.CapabilityPlay)
+        } ?: core.audioDevices.firstOrNull { it.type == targetType }
+
+        if (audioDevice != null) {
+            core.outputAudioDevice = audioDevice
+        }
+        _activeCall.value = _activeCall.value?.copy(
+            audioDevice = device,
+            speakerOn = device == AppAudioDevice.SPEAKER
+        )
     }
 
     fun setHold(hold: Boolean) {
@@ -319,8 +338,44 @@ class SipEngine(
         currentCall?.sendDtmf(digit)
     }
 
+    private fun mapAudioDevice(type: AudioDevice.Type?): AppAudioDevice = when (type) {
+        AudioDevice.Type.Speaker -> AppAudioDevice.SPEAKER
+        AudioDevice.Type.Bluetooth -> AppAudioDevice.BLUETOOTH
+        AudioDevice.Type.Headset, AudioDevice.Type.Headphones -> AppAudioDevice.HEADSET
+        else -> AppAudioDevice.EARPIECE
+    }
+
+    private fun getAvailableAudioDevices(): List<AppAudioDevice> {
+        val devices = core?.audioDevices.orEmpty()
+        val set = mutableListOf(AppAudioDevice.EARPIECE, AppAudioDevice.SPEAKER)
+        if (devices.any { it.type == AudioDevice.Type.Bluetooth }) {
+            set.add(AppAudioDevice.BLUETOOTH)
+        }
+        if (devices.any { it.type == AudioDevice.Type.Headset || it.type == AudioDevice.Type.Headphones }) {
+            set.add(AppAudioDevice.HEADSET)
+        }
+        return set
+    }
+
+    private fun extractQuality(call: Call): CallQuality? {
+        return runCatching {
+            val stats = call.audioStats
+            val codec = call.currentParams?.usedAudioPayloadType?.mimeType ?: "Opus"
+            val loss = stats?.receiverLossRate ?: 0f
+            val jitter = stats?.jitterBufferSizeMs ?: 0f
+            val mos = (4.5f - (loss * 0.05f)).coerceIn(1.0f, 4.5f)
+            CallQuality(
+                mos = mos,
+                jitterMs = jitter,
+                packetLossPercent = loss,
+                codec = codec
+            )
+        }.getOrNull()
+    }
+
     private fun publish(call: Call, state: CallState) {
         val remote = call.remoteAddress
+        val currentDevice = mapAudioDevice(core?.outputAudioDevice?.type)
         _activeCall.value = ActiveCall(
             callId = call.callLog?.callId ?: remote?.asStringUriOnly().orEmpty(),
             remoteNumber = remote?.username.orEmpty(),
@@ -329,9 +384,12 @@ class SipEngine(
             direction = if (call.dir == Call.Dir.Incoming) CallDirection.INCOMING else CallDirection.OUTGOING,
             startedAtMs = callStartedAt,
             muted = core?.isMicEnabled == false,
-            speakerOn = core?.outputAudioDevice?.type == AudioDevice.Type.Speaker,
+            speakerOn = currentDevice == AppAudioDevice.SPEAKER,
             onHold = state == CallState.HELD,
             encrypted = call.currentParams?.mediaEncryption == MediaEncryption.SRTP,
+            audioDevice = currentDevice,
+            availableAudioDevices = getAvailableAudioDevices(),
+            quality = if (state == CallState.CONNECTED) extractQuality(call) else null,
         )
     }
 
