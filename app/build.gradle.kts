@@ -17,6 +17,15 @@ val devProps = Properties().apply {
 }
 fun dev(key: String, fallback: String = "") = (devProps.getProperty(key) ?: fallback)
 
+// Release signing credentials live outside git, in local.properties (already
+// gitignored for sdk.dir). The keystore file itself matches *.jks in .gitignore.
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+fun local(key: String) = localProps.getProperty(key)
+val hasReleaseSigning = local("RELEASE_STORE_FILE") != null
+
 android {
     namespace = "com.appibrium.ipcallbd"
     compileSdk = 34
@@ -41,9 +50,21 @@ android {
         buildConfigField("String", "API_LOGIN_TOKEN", "\"" + dev("api.loginToken") + "\"")
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(local("RELEASE_STORE_FILE")!!)
+                storePassword = local("RELEASE_STORE_PASSWORD")
+                keyAlias = local("RELEASE_KEY_ALIAS")
+                keyPassword = local("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // liblinphone ships native libraries for every ABI, which is the bulk
             // of the ~152 MB universal APK. Real handsets are arm; dropping x86

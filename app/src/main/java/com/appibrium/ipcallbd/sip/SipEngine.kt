@@ -1,6 +1,7 @@
 package com.appibrium.ipcallbd.sip
 
 import android.content.Context
+import android.util.Log
 import com.appibrium.ipcallbd.core.ActiveCall
 import com.appibrium.ipcallbd.core.AppAudioDevice
 import com.appibrium.ipcallbd.core.CallDirection
@@ -74,6 +75,10 @@ class SipEngine(
         override fun onAccountRegistrationStateChanged(
             core: Core, account: Account, state: org.linphone.core.RegistrationState?, message: String
         ) {
+            // The stack's own logs are what setDebugMode(true, ...) turns on below;
+            // this line is a stable, always-on summary of the one transition that
+            // actually decides sign-in/offline status, independent of log level.
+            Log.i(TAG, "REGISTER ${account.params.identityAddress?.asStringUriOnly()} -> $state ($message)")
             _registrationError.value = when (state) {
                 org.linphone.core.RegistrationState.Failed -> message.ifBlank { null }
                 else -> null
@@ -138,8 +143,12 @@ class SipEngine(
 
     fun start() {
         if (core != null) return
+        // Debug builds get the full SIP message dump (tag "IPCALLBD") — useful for
+        // chasing registration rejections like talk.ipcall.bd's 403s. Release
+        // builds keep it off; the always-on Log.i in the registration listener
+        // below still records the one line that matters (state + reason).
         @Suppress("DEPRECATION") // Replacement (Factory.loggingService) is 5.4+.
-        Factory.instance().setDebugMode(false, "IPCALLBD")
+        Factory.instance().setDebugMode(com.appibrium.ipcallbd.BuildConfig.DEBUG, "IPCALLBD")
         val created = Factory.instance().createCore(null, null, context)
         created.addListener(listener)
         created.isPushNotificationEnabled = true
@@ -396,5 +405,6 @@ class SipEngine(
     private companion object {
         /** The pn-provider value liblinphone and the Flexisip/PortaSwitch side agree on for Android. */
         const val FCM_PROVIDER = "fcm"
+        const val TAG = "SipEngine"
     }
 }
