@@ -46,8 +46,18 @@ android {
         buildConfigField("String", "DEV_TRANSPORT", "\"" + dev("dev.transport", "udp") + "\"")
 
         // IPCall BD login API — see docs/IPCall_BD_Login_API_Documentation.pdf.
+        // The token is committed here (not read from the gitignored
+        // local.defaults.properties) so the login API works on any checkout
+        // without needing that file set up first — local.defaults.properties
+        // can still override it locally if the token ever needs to rotate.
         buildConfigField("String", "API_BASE_URL", "\"" + dev("api.baseUrl", "https://ipcall.bd/") + "\"")
-        buildConfigField("String", "API_LOGIN_TOKEN", "\"" + dev("api.loginToken") + "\"")
+        buildConfigField(
+            "String", "API_LOGIN_TOKEN",
+            "\"" + dev(
+                "api.loginToken",
+                "ZPSbeTWqYR_Pz8OssBq8srUecOnVWqUkEDCDRRui18psGAKKksqZbFWbw43e7KRkkvHZ1H1-WIKOauFp36U45jjnnTItX05LEV2"
+            ) + "\""
+        )
     }
 
     signingConfigs {

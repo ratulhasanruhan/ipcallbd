@@ -8,6 +8,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +40,7 @@ fun LoginScreen(vm: MainViewModel, onSignedIn: () -> Unit) {
     val prefill = remember { vm.devPrefill() }
     var username by rememberSaveable { mutableStateOf(prefill?.username ?: "") }
     var password by rememberSaveable { mutableStateOf(prefill?.password ?: "") }
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
 
     val loginState by vm.loginState.collectAsStateWithLifecycle()
@@ -48,6 +52,7 @@ fun LoginScreen(vm: MainViewModel, onSignedIn: () -> Unit) {
             .fillMaxSize()
             .background(scheme.background)
             .systemBarsPadding()
+            .imePadding()
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -85,7 +90,16 @@ fun LoginScreen(vm: MainViewModel, onSignedIn: () -> Unit) {
             singleLine = true,
             enabled = !submitting,
             isError = error != null,
-            visualTransformation = PasswordVisualTransformation(),
+            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            trailingIcon = {
+                IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                    Icon(
+                        if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                    )
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
         )
