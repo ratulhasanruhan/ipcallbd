@@ -43,7 +43,7 @@ android {
         buildConfigField("int", "SIP_UDP_PORT", dev("sip.udpPort", "5060"))
         buildConfigField("String", "DEV_USER", "\"" + dev("dev.user") + "\"")
         buildConfigField("String", "DEV_PASS", "\"" + dev("dev.pass") + "\"")
-        buildConfigField("String", "DEV_TRANSPORT", "\"" + dev("dev.transport", "udp") + "\"")
+        buildConfigField("String", "DEV_TRANSPORT", "\"" + dev("dev.transport", "wss") + "\"")
 
         // IPCall BD login API — see docs/IPCall_BD_Login_API_Documentation.pdf.
         // The token is committed here (not read from the gitignored
@@ -55,7 +55,7 @@ android {
             "String", "API_LOGIN_TOKEN",
             "\"" + dev(
                 "api.loginToken",
-                "ZPSbeTWqYR_Pz8OssBq8srUecOnVWqUkEDCDRRui18psGAKKksqZbFWbw43e7KRkkvHZ1H1-WIKOauFp36U45jjnnTItX05LEV2"
+                "ZPSbeTWqYR_Pz8OssBq8srUecOnVWqUkEDCDRRui18psGAKKksqZ-bFWbw43e7KRkkvHZ1H1-WIKOauFp36U45jjnnTItX05LEV2"
             ) + "\""
         )
     }

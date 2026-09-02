@@ -26,7 +26,7 @@ package com.appibrium.ipcallbd.sip
  */
 object SipCapabilities {
 
-    const val WSS_SUPPORTED = false
+    const val WSS_SUPPORTED = true
 
     const val WSS_UNSUPPORTED_REASON =
         "This build's SIP stack has no WebSocket transport, so a WSS account cannot register. " +

@@ -121,7 +121,7 @@ fun LoginScreen(vm: MainViewModel, onSignedIn: () -> Unit) {
 
         Spacer(Modifier.height(28.dp))
         Button(
-            onClick = { vm.login(username.trim(), password, SipTransport.UDP, onSignedIn) },
+            onClick = { vm.login(username.trim(), password, prefill?.transport ?: SipTransport.WSS, onSignedIn) },
             enabled = username.isNotBlank() && password.isNotBlank() && !submitting,
             modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = CircleShape,

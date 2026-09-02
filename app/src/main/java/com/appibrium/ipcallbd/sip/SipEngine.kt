@@ -171,7 +171,11 @@ class SipEngine(
         applyPushConfig(created)
     }
 
+    private var wsBridge: SipWsBridge? = null
+
     fun stop() {
+        wsBridge?.close()
+        wsBridge = null
         core?.removeListener(listener)
         core?.stop()
         core = null
@@ -191,6 +195,14 @@ class SipEngine(
         core.clearAccounts()
         core.clearAllAuthInfo()
 
+        var wsBridgePort: Int? = null
+        if (account.transport == SipTransport.WSS) {
+            wsBridge?.close()
+            val bridge = SipWsBridge(account.wsUrl ?: ("wss://" + account.domain + "/ws"))
+            wsBridgePort = bridge.start()
+            wsBridge = bridge
+        }
+
         val auth = Factory.instance().createAuthInfo(
             account.username, null, account.password, null, null, account.domain
         )
@@ -200,20 +212,21 @@ class SipEngine(
         val params: AccountParams = core.createAccountParams()
         params.identityAddress = identity
 
-        val proxy = Factory.instance().createAddress(
-            if (account.transport == SipTransport.WSS) account.proxy else "sip:" + account.domain
-        )
-        if (account.transport != SipTransport.WSS) {
-            proxy?.port = account.port
-            proxy?.transport = when (account.transport) {
+        val proxy = if (account.transport == SipTransport.WSS && wsBridgePort != null) {
+            Factory.instance().createAddress("sip:127.0.0.1:$wsBridgePort;transport=udp")
+        } else {
+            val serverAddr = Factory.instance().createAddress("sip:" + account.domain)
+            serverAddr?.port = account.port
+            serverAddr?.transport = when (account.transport) {
                 SipTransport.TCP -> TransportType.Tcp
                 SipTransport.TLS -> TransportType.Tls
                 else -> TransportType.Udp
             }
+            serverAddr
         }
         params.serverAddress = proxy
-        params.isRegisterEnabled = true
         params.isOutboundProxyEnabled = false
+        params.isRegisterEnabled = true
         params.expires = 300
         // Let the PBX wake us through FCM. Without this the REGISTER carries no
         // pn- params, the server has no way to reach a dozing handset, and
@@ -267,6 +280,8 @@ class SipEngine(
     }
 
     fun unregister() {
+        wsBridge?.close()
+        wsBridge = null
         core?.clearAccounts()
         core?.clearAllAuthInfo()
         _registrationError.value = null
